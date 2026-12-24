@@ -69,7 +69,7 @@ class Camera {
     }
 
     calcFocusPoint(result: Vec3) {
-        rotation
+        return rotation
             .setFromEulerAngles(this.angles)
             .transformVector(Vec3.FORWARD, result)
             .mulScalar(this.distance)

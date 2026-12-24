@@ -43,7 +43,7 @@ import type { ScenePicker } from './picker';
 import { FrameDepthPicker } from './picker-frame-depth';
 import { StochasticSplatRenderer } from './render/stochastic-splat-renderer';
 import type { ExperienceSettings, PostEffectSettings } from './settings';
-import type { CaptureOptions, Config, Global, XrMode } from './types';
+import type { CameraPose, CaptureOptions, Config, Global, XrMode } from './types';
 import { VoxelDebugOverlay } from './voxel-debug-overlay';
 import { initXr } from './xr';
 
@@ -652,7 +652,8 @@ class Viewer {
                 }
 
                 state.hasCollision = true;
-                state.walkAllowed = isWalkAllowed(sceneBound, collision);
+                // orbit limits keep the camera in orbit mode, so walk is never offered
+                state.walkAllowed = !config.orbitLimits && isWalkAllowed(sceneBound, collision);
 
                 // Create collision debug overlay (voxel uses a compute shader, mesh
                 // uses standard line rendering). The voxel path requires WebGPU.
@@ -838,6 +839,18 @@ class Viewer {
         if (!this.global.state.loaded) {
             throw new Error(`${method}: the viewer is not loaded`);
         }
+    }
+
+    getCameraPose(): CameraPose {
+        this.requireLoaded('getCameraPose');
+        const { position, distance, fov } = this.cameraManager.camera;
+        const target = this.cameraManager.camera.calcFocusPoint(new Vec3());
+        return {
+            position: [position.x, position.y, position.z],
+            target: [target.x, target.y, target.z],
+            distance,
+            fov
+        };
     }
 
     frameScene(): void {

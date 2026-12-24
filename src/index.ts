@@ -14,6 +14,7 @@ import {
 import type { Texture, TextureHandler, AppBase } from 'playcanvas';
 
 import { App } from './app';
+import { resolveOrbitLimits } from './cameras/orbit-limits';
 import { MeshCollision, loadVoxelCollision } from './collision';
 import type { Collision } from './collision';
 import { observe } from './core/observe';
@@ -336,7 +337,8 @@ const resolveConfig = (options: CreateViewerOptions): Config => ({
     debug: options.debug ?? false,
     lang: options.lang,
     exposeGlobals: options.exposeGlobals ?? false,
-    onInfo: options.onInfo
+    onInfo: options.onInfo,
+    orbitLimits: resolveOrbitLimits(options.orbitLimits)
 });
 
 const createViewer = async (options: CreateViewerOptions): Promise<ViewerHandle> => {
@@ -348,6 +350,10 @@ const createViewer = async (options: CreateViewerOptions): Promise<ViewerHandle>
     // nothing on the host's own element is read or written, and destroy() removes it whole
     const root = document.createElement('div');
     root.className = 'sse-viewer';
+    // with orbit limits the camera stays in orbit mode, so the other modes' buttons go
+    if (config.orbitLimits) {
+        root.classList.add('sse-orbitOnly');
+    }
     if (config.ui) {
         root.innerHTML = uiHtml;
     } else {
@@ -523,6 +529,7 @@ const createViewer = async (options: CreateViewerOptions): Promise<ViewerHandle>
         annotations: global.settings.annotations,
         captureFrame: (captureOptions) => viewer.captureFrame(captureOptions),
         seek: (time) => viewer.seek(time),
+        getCameraPose: () => viewer.getCameraPose(),
         frameScene: () => viewer.frameScene(),
         resetCamera: () => viewer.resetCamera(),
         toggleWalk: () => viewer.toggleWalk(),
@@ -562,6 +569,6 @@ const createViewer = async (options: CreateViewerOptions): Promise<ViewerHandle>
 console.log(`SuperSplat Viewer v${appVersion} | Engine v${engineVersion} (${engineRevision})`);
 
 export type { CaptureResult } from './capture';
-export type { CreateViewerOptions, ViewerAssets, ViewerFlags } from './options';
-export type { CaptureOptions, QualityLevel, ViewerHandle, ViewerState, XrMode } from './types';
+export type { CreateViewerOptions, OrbitLimits, ViewerAssets, ViewerFlags } from './options';
+export type { CameraPose, CaptureOptions, QualityLevel, ViewerHandle, ViewerState, XrMode } from './types';
 export { createViewer };

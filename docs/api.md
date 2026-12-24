@@ -102,6 +102,7 @@ scene is visible. It returns:
 | `annotations` | Annotation data in settings order, available as soon as creation resolves. Editing entries is unsupported |
 | `captureFrame(options?)` | Renders offscreen, supersampled, and resolves to `{ width, height, data }` with `data` base64. Waits for the first frame |
 | `seek(time)` | Selects the animation camera and seeks in seconds, preserving pause state; for an animated splat sequence, seeks the sequence and leaves the camera alone. Requires a loaded viewer with an animation; throws for non-finite time or after destruction. Requests rendering without waiting for a frame |
+| `getCameraPose()` | Returns the camera as drawn now: `{ position, target, distance, fov }`; requires `state.loaded` |
 | `frameScene()` | Frames the whole scene, in orbit mode; requires `state.loaded` |
 | `resetCamera()` | Restores the fly/walk entry spawn, or the authored initial view in orbit mode; requires `state.loaded` |
 | `toggleWalk()` | Enters walk mode or restores the previous mode. Does nothing if `walkAllowed` is false; requires `state.loaded` |
@@ -163,6 +164,25 @@ Dragging the built-in timeline pauses playback. Releasing or cancelling the drag
 After loading, set `viewer.state.cameraMode` to select orbit, fly or animation mode. Check `state.walkAllowed` before selecting walk mode; it requires collision data and a scene large enough to walk in. `toggleWalk()` provides the built-in walk button's behavior, returning to the previous mode on the next call, including when the host entered walk by writing the state directly. Mode changes update the built-in buttons automatically.
 
 `frameScene()` switches to orbit and frames the full scene. `resetCamera()` preserves fly/walk mode and restores the spawn recorded when that mode was entered; from orbit or animation it restores the authored initial view in orbit mode, falling back to scene framing when no initial view exists. Both start a camera transition and return immediately. These commands work with the built-in UI or with `ui: false`.
+
+### Orbit limits
+
+Pass `orbitLimits` to `createViewer` to bound the orbit camera:
+
+```js
+createViewer({
+    // ...
+    orbitLimits: {
+        distance: [4, 30],                             // nearest and farthest zoom, in scene units
+        pitch: [-90, -5],                              // degrees; negative looks down
+        focus: { center: [0, 1, 0], radius: 10 }       // how far the orbit point may be panned
+    }
+});
+```
+
+Each bound is optional. With limits the viewer stays in orbit mode: there is no start animation, fly and walk are not offered (their buttons are hidden and `state.walkAllowed` stays false), a write of another mode to `state.cameraMode` is undone, and `frameScene()` returns to the authored initial view rather than framing the whole scene. The initial view, a picked point and an annotation's camera are brought inside the limits about their own orbit point. A malformed value is ignored, leaving the camera free.
+
+`getCameraPose()` reports the view on screen, which a host can store as `cameras[0].initial` in the settings to open a scene on it.
 
 Camera commands throw before `state.loaded` or after destruction, matching `seek()`. In particular, `frameScene()` now reports those invalid calls instead of silently doing nothing. Desktop gaming controls still depend on the browser's pointer-lock rules; enter them from a user gesture.
 
