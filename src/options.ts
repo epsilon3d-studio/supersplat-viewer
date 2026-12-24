@@ -1,12 +1,14 @@
 // The public option types.
 //
-// Keep this file free of imports. `module/render-html.ts` takes `ViewerAssets` from here, so
+// Keep this file free of engine imports. `module/render-html.ts` takes `ViewerAssets` from here, so
 // anything this file references ends up in `dist/index.d.ts` — the node-side export, whose
 // consumers use `renderViewerHtml` alone and are not required to install the engine, since it
 // is an optional peer dependency. An engine import here would break type-checking for them,
 // and nothing in this repo would notice. The public types that do reference the engine
 // (`ViewerHandle`, `ViewerState`, `CaptureOptions`) therefore live in `types.ts` instead, and
 // reach consumers through `dist/viewer.d.ts`, which imports the engine already.
+
+import type { OrbitLimits } from './cameras/orbit-limits';
 
 /**
  * Asset urls an embedder supplies. Shared by the two ways of instantiating the viewer — as
@@ -154,6 +156,14 @@ type CreateViewerOptions = ViewerAssets &
          * viewer's own info panel never opens. Ignored when {@link ViewerFlags.ui} is `false`.
          */
         onInfo?: (() => void) | false;
+        /**
+         * Bounds on the orbit camera: how near and far it zooms, how low and high it pitches, and
+         * how far its orbit point may be panned. Supplying them keeps the viewer in orbit mode,
+         * since fly, walk and the start animation would each leave the bounds: the scene opens on
+         * the authored initial view, brought inside the bounds, and `frameScene()` returns to it.
+         * A bound left out is not applied; a malformed value is ignored.
+         */
+        orbitLimits?: OrbitLimits;
     };
 
-export type { CreateViewerOptions, ViewerAssets, ViewerFlags };
+export type { CreateViewerOptions, OrbitLimits, ViewerAssets, ViewerFlags };

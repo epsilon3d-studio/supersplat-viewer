@@ -90,6 +90,17 @@
         display: none !important;
     }
 
+    // orbit limits keep the camera in orbit mode: there is no mode to choose, and framing the
+    // whole scene would leave the bounds
+    &.sse-orbitOnly {
+        .sse-orbitCamera,
+        .sse-flyCamera,
+        .sse-fpsCamera,
+        .sse-frame {
+            display: none !important;
+        }
+    }
+
     .sse-spacer {
         flex-grow: 1;
     }

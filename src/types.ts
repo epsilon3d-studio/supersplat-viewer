@@ -5,6 +5,7 @@
 
 import type { Entity, EventHandler, AppBase } from 'playcanvas';
 
+import type { ResolvedOrbitLimits } from './cameras/orbit-limits';
 import type { CaptureResult } from './capture';
 import type { Localize } from './localization';
 import type { ViewerAssets, ViewerFlags } from './options';
@@ -17,6 +18,14 @@ type InputMode = 'desktop' | 'touch';
 
 /** Immersive session kind accepted by {@link ViewerHandle.startXR}. */
 type XrMode = 'ar' | 'vr';
+
+/** A camera view, as `getCameraPose()` reports it. */
+type CameraPose = {
+    position: [number, number, number];
+    target: [number, number, number];
+    distance: number;
+    fov: number;
+};
 
 /**
  * A position of the Quality slider, left to right. Each picks the splat budget from the device
@@ -35,6 +44,8 @@ type Config = ViewerAssets &
         poster?: HTMLImageElement;
         contents: Promise<Response>;
         onInfo?: (() => void) | false;
+        // the `orbitLimits` option, checked and completed; null when the camera is free
+        orbitLimits: ResolvedOrbitLimits | null;
     };
 
 // observable state that can change at runtime
@@ -192,6 +203,12 @@ type ViewerHandle = {
      */
     frameScene(): void;
     /**
+     * The camera as it is drawn now: where it is, the point it looks at and orbits, the distance
+     * between them and its field of view in degrees. A host reads it to record a start view.
+     * Requires `state.loaded` and throws before readiness or after destruction.
+     */
+    getCameraPose(): CameraPose;
+    /**
      * Reset the active camera: restore the entry spawn in fly/walk mode, or switch to orbit
      * and restore the authored initial view (scene framing if absent). Requires `state.loaded`
      * and throws before readiness or after destruction. Starts a transition without waiting.
@@ -266,6 +283,7 @@ type Global = {
 
 export {
     CameraMode,
+    CameraPose,
     InputMode,
     XrMode,
     QualityLevel,

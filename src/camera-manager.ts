@@ -119,7 +119,12 @@ class CameraManager {
     constructor(global: Global, bbox: BoundingBox, collision: Collision | null = null, cameraAnimation = true) {
         const { events, settings, state } = global;
 
-        let walkAllowed = isWalkAllowed(bbox, collision);
+        // Orbit limits keep the camera in orbit mode: fly, walk and the start animation each
+        // move it without regard to the bounds.
+        const orbitLimits = global.config.orbitLimits;
+        const orbitOnly = !!orbitLimits;
+
+        let walkAllowed = !orbitOnly && isWalkAllowed(bbox, collision);
 
         const camera0 = settings.cameras[0]?.initial;
         const defaultFov = camera0?.fov ?? DEFAULT_CAMERA_FOV;
@@ -148,7 +153,7 @@ class CameraManager {
         // object experience starts outside the bounding box
         const isObjectExperience = !bbox.containsPoint(resetCamera.position);
         this.isObjectExperience = isObjectExperience;
-        const animTrack = cameraAnimation ? getAnimTrack(resetCamera, isObjectExperience) : null;
+        const animTrack = cameraAnimation && !orbitOnly ? getAnimTrack(resetCamera, isObjectExperience) : null;
 
         const controllers = {
             orbit: new OrbitController(),
@@ -157,6 +162,7 @@ class CameraManager {
             anim: animTrack ? new AnimController(animTrack) : null
         };
 
+        controllers.orbit.setLimits(orbitLimits);
         controllers.orbit.fov = resetCamera.fov;
         controllers.fly.fov = resetCamera.fov;
         controllers.fly.collision = collision;
@@ -183,19 +189,26 @@ class CameraManager {
         }
 
         // initialize camera mode and initial camera position
-        state.cameraMode = controllers.anim ? 'anim' : isObjectExperience ? 'orbit' : walkAllowed ? 'walk' : 'fly';
+        state.cameraMode = controllers.anim
+            ? 'anim'
+            : isObjectExperience || orbitOnly
+              ? 'orbit'
+              : walkAllowed
+                ? 'walk'
+                : 'fly';
         this.camera.copy(resetCamera);
 
         const target = new Camera(this.camera); // the active controller updates this
         const from = new Camera(this.camera); // stores the previous camera state during transition
-        const defaultMode = (): CameraMode => (isObjectExperience ? 'orbit' : walkAllowed ? 'walk' : 'fly');
+        const defaultMode = (): CameraMode =>
+            isObjectExperience || orbitOnly ? 'orbit' : walkAllowed ? 'walk' : 'fly';
 
         // null until the first mode change, so the fallback tracks `walkAllowed` if collision
         // attaches before the user has moved
         let fromMode: CameraMode | null = null;
 
         // tracks the mode to restore when exiting walk
-        let preWalkMode: CameraMode = isObjectExperience ? 'orbit' : 'fly';
+        let preWalkMode: CameraMode = isObjectExperience || orbitOnly ? 'orbit' : 'fly';
 
         // enter the initial controller
         getController(state.cameraMode).onEnter(this.camera);
@@ -228,7 +241,7 @@ class CameraManager {
         this.setCollision = (value: Collision | null) => {
             controllers.fly.collision = value;
             controllers.walk.collision = value;
-            walkAllowed = isWalkAllowed(bbox, value);
+            walkAllowed = !orbitOnly && isWalkAllowed(bbox, value);
         };
 
         this.snap = () => {
@@ -292,7 +305,8 @@ class CameraManager {
                 case 'frame':
                     events.fire('orbitTarget:clear');
                     state.cameraMode = 'orbit';
-                    controllers.orbit.goto(frameCamera);
+                    // the whole scene may lie outside the limits: return to the start view
+                    controllers.orbit.goto(orbitOnly ? resetCamera : frameCamera);
                     startTransition();
                     break;
                 case 'reset':
@@ -328,7 +342,9 @@ class CameraManager {
                 case 'requestFirstPerson':
                     // movement input from a non-first-person mode: walk where the scene allows
                     // it, fly otherwise, the same preference as the animation fallback
-                    state.cameraMode = walkAllowed ? 'walk' : 'fly';
+                    if (!orbitOnly) {
+                        state.cameraMode = walkAllowed ? 'walk' : 'fly';
+                    }
                     break;
                 case 'toggleWalk':
                     if (walkAllowed) {
@@ -359,6 +375,13 @@ class CameraManager {
 
         // handle camera mode switching
         events.on('cameraMode:changed', (value: CameraMode, prev: CameraMode) => {
+            // with orbit limits a host's write to another mode is undone, like one to a missing
+            // animation; the camera never left orbit, so the undo has nothing to exit either
+            if (orbitOnly) {
+                if (value !== 'orbit') state.cameraMode = 'orbit';
+                return;
+            }
+
             // no animation to enter: a host's write is undone, and the undo has nothing to exit
             if (!getController(value)) {
                 state.cameraMode = prev;
